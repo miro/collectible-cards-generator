@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Athlete Card Generator</title>
+  <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f0f23 100%);
+      min-height: 100vh;
+      color: #fff;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 30px;
+      font-size: 2.5rem;
+      background: linear-gradient(90deg, #ff6b6b, #feca57, #48dbfb);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      margin-bottom: 30px;
+      padding: 20px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 12px;
+      align-items: center;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .control-group label {
+      font-size: 0.85rem;
+      color: #aaa;
+    }
+
+    input, select, button {
+      padding: 10px 15px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      font-size: 1rem;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: #48dbfb;
+    }
+
+    select option {
+      background: #1a1a2e;
+      color: #fff;
+    }
+
+    button {
+      cursor: pointer;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border: none;
+      font-weight: bold;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+    }
+
+    .btn-toggle {
+      background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    }
+
+    .card-container {
+      display: flex;
+      justify-content: center;
+      margin-top: 20px;
+    }
+
+    /* Card Styles - 1080x1350px scaled down for display */
+    .card {
+      width: 432px;
+      height: 540px;
+      background: linear-gradient(180deg, #0d0d1a 0%, #1a1a3a 30%, #0d0d1a 100%);
+      border-radius: 20px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    }
+
+    /* For export - actual size */
+    .card.export-size {
+      width: 1080px;
+      height: 1350px;
+      border-radius: 50px;
+    }
+
+    .card-inner {
+      width: 100%;
+      height: 100%;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      background:
+        radial-gradient(ellipse at 20% 20%, rgba(102, 126, 234, 0.15) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 80%, rgba(118, 75, 162, 0.15) 0%, transparent 50%),
+        radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.02) 0%, transparent 100%);
+    }
+
+    .card.export-size .card-inner {
+      padding: 50px;
+    }
+
+    /* Stars background effect */
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-image:
+        radial-gradient(2px 2px at 20px 30px, rgba(255,255,255,0.3), transparent),
+        radial-gradient(2px 2px at 40px 70px, rgba(255,255,255,0.2), transparent),
+        radial-gradient(1px 1px at 90px 40px, rgba(255,255,255,0.4), transparent),
+        radial-gradient(2px 2px at 130px 80px, rgba(255,255,255,0.2), transparent),
+        radial-gradient(1px 1px at 160px 120px, rgba(255,255,255,0.3), transparent),
+        radial-gradient(2px 2px at 200px 50px, rgba(255,255,255,0.2), transparent),
+        radial-gradient(1px 1px at 250px 100px, rgba(255,255,255,0.4), transparent),
+        radial-gradient(2px 2px at 300px 30px, rgba(255,255,255,0.2), transparent),
+        radial-gradient(1px 1px at 350px 150px, rgba(255,255,255,0.3), transparent),
+        radial-gradient(2px 2px at 380px 90px, rgba(255,255,255,0.2), transparent);
+      pointer-events: none;
+    }
+
+    .card-top {
+      display: flex;
+      gap: 15px;
+      margin-bottom: 15px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .card.export-size .card-top {
+      gap: 40px;
+      margin-bottom: 40px;
+    }
+
+    .athlete-photo {
+      width: 180px;
+      height: 180px;
+      border-radius: 15px;
+      object-fit: cover;
+      border: 3px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
+      flex-shrink: 0;
+    }
+
+    .card.export-size .athlete-photo {
+      width: 450px;
+      height: 450px;
+      border-radius: 40px;
+      border-width: 8px;
+    }
+
+    .card-top-right {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .card.export-size .card-top-right {
+      gap: 25px;
+    }
+
+    .info-block {
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(10px);
+      padding: 10px 15px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .card.export-size .info-block {
+      padding: 25px 40px;
+      border-radius: 25px;
+    }
+
+    .level-block {
+      font-size: 1.5rem;
+      font-weight: bold;
+      text-align: center;
+      background: linear-gradient(135deg, rgba(255, 107, 107, 0.3), rgba(254, 202, 87, 0.3));
+    }
+
+    .card.export-size .level-block {
+      font-size: 3.75rem;
+    }
+
+    .id-block {
+      font-size: 0.9rem;
+      text-align: center;
+      color: #ccc;
+    }
+
+    .card.export-size .id-block {
+      font-size: 2.25rem;
+    }
+
+    .card-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      z-index: 1;
+    }
+
+    .athlete-name {
+      font-size: 1.8rem;
+      font-weight: bold;
+      margin-bottom: 5px;
+      background: linear-gradient(90deg, #fff, #e0e0e0);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .card.export-size .athlete-name {
+      font-size: 4.5rem;
+      margin-bottom: 12px;
+    }
+
+    .athlete-nickname {
+      font-size: 1rem;
+      color: #feca57;
+      margin-bottom: 10px;
+      font-style: italic;
+    }
+
+    .card.export-size .athlete-nickname {
+      font-size: 2.5rem;
+      margin-bottom: 25px;
+    }
+
+    .info-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      margin-bottom: 6px;
+      color: #ddd;
+    }
+
+    .card.export-size .info-row {
+      gap: 20px;
+      font-size: 2.25rem;
+      margin-bottom: 15px;
+    }
+
+    .info-row .icon {
+      font-size: 1rem;
+    }
+
+    .card.export-size .info-row .icon {
+      font-size: 2.5rem;
+    }
+
+    .quote {
+      font-style: italic;
+      color: #aaa;
+      margin: 10px 0;
+      padding: 10px;
+      border-left: 3px solid #667eea;
+      background: rgba(102, 126, 234, 0.1);
+      border-radius: 0 8px 8px 0;
+      font-size: 0.85rem;
+    }
+
+    .card.export-size .quote {
+      margin: 25px 0;
+      padding: 25px;
+      border-left-width: 8px;
+      border-radius: 0 20px 20px 0;
+      font-size: 2.1rem;
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0;
+    }
+
+    .card.export-size .tags {
+      gap: 20px;
+      margin: 25px 0;
+    }
+
+    .tag {
+      background: rgba(255, 255, 255, 0.15);
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .card.export-size .tag {
+      padding: 12px 30px;
+      border-radius: 50px;
+      font-size: 1.875rem;
+    }
+
+    .custom-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 10px 0;
+    }
+
+    .card.export-size .custom-stats {
+      gap: 25px;
+      margin: 25px 0;
+    }
+
+    .stat {
+      background: linear-gradient(135deg, rgba(17, 153, 142, 0.3), rgba(56, 239, 125, 0.3));
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+    }
+
+    .card.export-size .stat {
+      padding: 15px 30px;
+      border-radius: 20px;
+      font-size: 2rem;
+    }
+
+    .stat-label {
+      color: #aaa;
+    }
+
+    .stat-value {
+      color: #fff;
+      font-weight: bold;
+      margin-left: 5px;
+    }
+
+    .card.export-size .stat-value {
+      margin-left: 12px;
+    }
+
+    .event-name {
+      margin-top: auto;
+      text-align: center;
+      font-size: 1.2rem;
+      font-weight: bold;
+      padding: 10px;
+      background: linear-gradient(90deg, rgba(255, 107, 107, 0.3), rgba(254, 202, 87, 0.3), rgba(72, 219, 251, 0.3));
+      border-radius: 10px;
+      letter-spacing: 2px;
+    }
+
+    .card.export-size .event-name {
+      font-size: 3rem;
+      padding: 25px;
+      border-radius: 25px;
+      letter-spacing: 5px;
+    }
+
+    .instagram-handle {
+      text-align: center;
+      font-size: 0.8rem;
+      color: #888;
+      margin-top: 8px;
+    }
+
+    .card.export-size .instagram-handle {
+      font-size: 2rem;
+      margin-top: 20px;
+    }
+
+    /* Back of Card Styles */
+    .card-back {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 40px;
+    }
+
+    .card.export-size .card-back {
+      padding: 100px;
+    }
+
+    .card-back .event-title {
+      font-size: 2rem;
+      font-weight: bold;
+      margin-bottom: 20px;
+      background: linear-gradient(90deg, #ff6b6b, #feca57, #48dbfb);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: 3px;
+    }
+
+    .card.export-size .card-back .event-title {
+      font-size: 5rem;
+      margin-bottom: 50px;
+      letter-spacing: 8px;
+    }
+
+    .card-back .hashtag {
+      font-size: 1.2rem;
+      color: #667eea;
+    }
+
+    .card.export-size .card-back .hashtag {
+      font-size: 3rem;
+    }
+
+    .card-back .logo-placeholder {
+      width: 150px;
+      height: 150px;
+      border: 2px dashed rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 30px 0;
+      color: #666;
+      font-size: 0.8rem;
+    }
+
+    .card.export-size .card-back .logo-placeholder {
+      width: 375px;
+      height: 375px;
+      border-width: 5px;
+      margin: 75px 0;
+      font-size: 2rem;
+    }
+
+    .status {
+      margin-top: 20px;
+      padding: 15px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      color: #aaa;
+    }
+
+    .status.error {
+      background: rgba(255, 107, 107, 0.2);
+      color: #ff6b6b;
+    }
+
+    .status.success {
+      background: rgba(56, 239, 125, 0.2);
+      color: #38ef7d;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Photo placeholder */
+    .photo-placeholder {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #666;
+      font-size: 0.8rem;
+      text-align: center;
+      padding: 10px;
+    }
+
+    .card.export-size .photo-placeholder {
+      font-size: 2rem;
+      padding: 25px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Athlete Card Generator</h1>
+
+    <div class="controls">
+      <div class="control-group">
+        <label>Google Sheet URL (CSV)</label>
+        <input type="text" id="sheetUrl" placeholder="Paste Google Sheet CSV URL" style="width: 350px;">
+      </div>
+
+      <button onclick="loadSheet()" id="loadBtn">Load Data</button>
+
+      <div class="control-group">
+        <label>Select Athlete</label>
+        <select id="athleteSelect" disabled>
+          <option value="">-- Load data first --</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label>Athlete Images Folder</label>
+        <input type="file" id="imagePicker" webkitdirectory multiple accept="image/*">
+      </div>
+
+      <button onclick="toggleCard()" class="btn-toggle" id="toggleBtn" disabled>Flip Card</button>
+      <button onclick="saveAsPng()" class="btn-primary" id="saveBtn" disabled>Save as PNG</button>
+    </div>
+
+    <div id="status" class="status hidden"></div>
+
+    <div class="card-container">
+      <div class="card" id="card">
+        <div class="card-inner" id="cardFront">
+          <div class="card-top">
+            <div class="athlete-photo" id="photoContainer">
+              <div class="photo-placeholder">Select athlete & load images</div>
+            </div>
+            <div class="card-top-right">
+              <div class="info-block level-block" id="levelBlock">AAA 9</div>
+              <div class="info-block id-block" id="idBlock">7/8/9-02-25</div>
+            </div>
+          </div>
+
+          <div class="card-content">
+            <div class="athlete-name" id="athleteName">Athlete Name</div>
+            <div class="athlete-nickname" id="athleteNickname"></div>
+
+            <div class="info-row" id="locationRow">
+              <span class="icon">📍</span>
+              <span id="athleteLocation">City, Country</span>
+            </div>
+
+            <div class="info-row" id="sportRow">
+              <span class="icon">🏆</span>
+              <span id="athleteSport">Main Sport</span>
+            </div>
+
+            <div class="quote" id="athleteQuote">"Quote goes here"</div>
+
+            <div class="tags" id="athleteTags"></div>
+
+            <div class="custom-stats" id="customStats"></div>
+
+            <div class="event-name" id="eventName">TALVIOLYMPICKS 2026</div>
+            <div class="instagram-handle" id="instagramHandle"></div>
+          </div>
+        </div>
+
+        <div class="card-inner card-back hidden" id="cardBack">
+          <div class="logo-placeholder">LOGO</div>
+          <div class="event-title" id="backEventTitle">TALVIOLYMPICKS 2026</div>
+          <div class="hashtag" id="backHashtag">#TalviOlympicks2026</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Global state
+    let athletes = [];
+    let imageFiles = {};
+    let showingFront = true;
+    let currentAthlete = null;
+
+    // Configuration
+    const EVENT_NAME = "TALVIOLYMPICKS 2026";
+    const EVENT_HASHTAG = "#TalviOlympicks2026";
+    const LEVEL_INFO = "AAA 9";
+    const ID_DATE = "7/8/9-02-25";
+
+    // Tag definitions
+    const TAG_DEFINITIONS = {
+      '013': { emoji: '🏴', label: '013' },
+      'INT': { emoji: '🇸🇪', label: 'INT' },
+      'SNUS': { emoji: '🧂', label: 'SNUS' },
+      'ÖL': { emoji: '🍺', label: 'ÖL' }
+    };
+
+    // Show status message
+    function showStatus(message, type = 'info') {
+      const status = document.getElementById('status');
+      status.textContent = message;
+      status.className = `status ${type}`;
+      status.classList.remove('hidden');
+    }
+
+    // Parse CSV text into array of objects
+    function parseCSV(text) {
+      const lines = text.trim().split('\n');
+      if (lines.length < 2) return [];
+
+      // Parse header
+      const headers = parseCSVLine(lines[0]);
+
+      // Parse data rows
+      const data = [];
+      for (let i = 1; i < lines.length; i++) {
+        if (lines[i].trim() === '') continue;
+        const values = parseCSVLine(lines[i]);
+        const row = {};
+        headers.forEach((header, index) => {
+          row[header.trim()] = values[index] ? values[index].trim() : '';
+        });
+        data.push(row);
+      }
+
+      return data;
+    }
+
+    // Parse a single CSV line (handles quoted values)
+    function parseCSVLine(line) {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < line.length; i++) {
+        const char = line[i];
+
+        if (char === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (char === ',' && !inQuotes) {
+          result.push(current);
+          current = '';
+        } else {
+          current += char;
+        }
+      }
+      result.push(current);
+
+      return result;
+    }
+
+    // Load Google Sheet data
+    async function loadSheet() {
+      const url = document.getElementById('sheetUrl').value.trim();
+
+      if (!url) {
+        showStatus('Please enter a Google Sheet URL', 'error');
+        return;
+      }
+
+      showStatus('Loading data...');
+
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Failed to fetch sheet');
+
+        const text = await response.text();
+        athletes = parseCSV(text);
+
+        if (athletes.length === 0) {
+          showStatus('No data found in sheet', 'error');
+          return;
+        }
+
+        // Populate dropdown
+        const select = document.getElementById('athleteSelect');
+        select.innerHTML = '<option value="">-- Select Athlete --</option>';
+
+        athletes.forEach((athlete, index) => {
+          const option = document.createElement('option');
+          option.value = index;
+          option.textContent = athlete['Name'] || `Athlete ${index + 1}`;
+          select.appendChild(option);
+        });
+
+        select.disabled = false;
+        document.getElementById('toggleBtn').disabled = false;
+        document.getElementById('saveBtn').disabled = false;
+
+        showStatus(`Loaded ${athletes.length} athlete(s)`, 'success');
+
+      } catch (error) {
+        showStatus(`Error loading data: ${error.message}`, 'error');
+        console.error(error);
+      }
+    }
+
+    // Handle athlete selection
+    document.getElementById('athleteSelect').addEventListener('change', function() {
+      const index = this.value;
+      if (index === '') return;
+
+      currentAthlete = athletes[index];
+      renderCard(currentAthlete);
+    });
+
+    // Handle image folder selection
+    document.getElementById('imagePicker').addEventListener('change', function(e) {
+      imageFiles = {};
+
+      for (const file of e.target.files) {
+        // Store by filename (without extension) in lowercase
+        const nameWithoutExt = file.name.replace(/\.[^/.]+$/, '').toLowerCase();
+        imageFiles[nameWithoutExt] = file;
+      }
+
+      showStatus(`Loaded ${Object.keys(imageFiles).length} image(s)`, 'success');
+
+      // Re-render current athlete if selected
+      if (currentAthlete) {
+        renderCard(currentAthlete);
+      }
+    });
+
+    // Convert name to file-safe format for image matching
+    function nameToFilename(name) {
+      return name.replace(/\s+/g, '_').toLowerCase();
+    }
+
+    // Check if a field has a value (handles checkmarks)
+    function hasValue(value) {
+      if (!value) return false;
+      const v = value.trim().toLowerCase();
+      return v !== '' && v !== 'false' && v !== '0' && v !== 'no';
+    }
+
+    // Render the front card
+    function renderCard(athlete) {
+      // Name
+      const nameEl = document.getElementById('athleteName');
+      nameEl.textContent = athlete['Name'] || 'Unknown';
+
+      // Nickname
+      const nicknameEl = document.getElementById('athleteNickname');
+      if (athlete['Nickname'] && athlete['Nickname'].trim()) {
+        nicknameEl.textContent = `"${athlete['Nickname']}"`;
+        nicknameEl.classList.remove('hidden');
+      } else {
+        nicknameEl.classList.add('hidden');
+      }
+
+      // Location
+      const locationRow = document.getElementById('locationRow');
+      const locationEl = document.getElementById('athleteLocation');
+      if (athlete['City & Country'] && athlete['City & Country'].trim()) {
+        locationEl.textContent = athlete['City & Country'];
+        locationRow.classList.remove('hidden');
+      } else {
+        locationRow.classList.add('hidden');
+      }
+
+      // Sport
+      const sportRow = document.getElementById('sportRow');
+      const sportEl = document.getElementById('athleteSport');
+      if (athlete['Main Sport'] && athlete['Main Sport'].trim()) {
+        sportEl.textContent = athlete['Main Sport'];
+        sportRow.classList.remove('hidden');
+      } else {
+        sportRow.classList.add('hidden');
+      }
+
+      // Quote
+      const quoteEl = document.getElementById('athleteQuote');
+      if (athlete['Quote'] && athlete['Quote'].trim()) {
+        quoteEl.textContent = `"${athlete['Quote']}"`;
+        quoteEl.classList.remove('hidden');
+      } else {
+        quoteEl.classList.add('hidden');
+      }
+
+      // Tags
+      const tagsEl = document.getElementById('athleteTags');
+      tagsEl.innerHTML = '';
+
+      for (const [key, def] of Object.entries(TAG_DEFINITIONS)) {
+        if (hasValue(athlete[key])) {
+          const tag = document.createElement('span');
+          tag.className = 'tag';
+          tag.textContent = `${def.label} ${def.emoji}`;
+          tagsEl.appendChild(tag);
+        }
+      }
+
+      // Custom stats
+      const statsEl = document.getElementById('customStats');
+      statsEl.innerHTML = '';
+
+      for (let i = 1; i <= 3; i++) {
+        const label = athlete[`Field${i}_Label`];
+        const value = athlete[`Field${i}_Value`];
+
+        if (label && label.trim() && value && value.trim()) {
+          const stat = document.createElement('div');
+          stat.className = 'stat';
+          stat.innerHTML = `<span class="stat-label">${label}:</span><span class="stat-value">${value}</span>`;
+          statsEl.appendChild(stat);
+        }
+      }
+
+      // Instagram
+      const igEl = document.getElementById('instagramHandle');
+      if (athlete['Instagram'] && athlete['Instagram'].trim()) {
+        igEl.textContent = athlete['Instagram'];
+        igEl.classList.remove('hidden');
+      } else {
+        igEl.classList.add('hidden');
+      }
+
+      // Photo
+      const photoContainer = document.getElementById('photoContainer');
+      const filename = nameToFilename(athlete['Name'] || '');
+
+      if (imageFiles[filename]) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          photoContainer.innerHTML = '';
+          const img = document.createElement('img');
+          img.src = e.target.result;
+          img.className = 'athlete-photo';
+          img.alt = athlete['Name'];
+          photoContainer.parentNode.replaceChild(img, photoContainer);
+          // Update the ID so future renders work
+          document.querySelector('.athlete-photo').id = 'photoContainer';
+        };
+        reader.readAsDataURL(imageFiles[filename]);
+      } else {
+        // Check for variations
+        const variations = [
+          filename,
+          filename.replace(/_/g, ''),
+          athlete['Name']?.toLowerCase().replace(/\s+/g, ''),
+        ].filter(Boolean);
+
+        let found = false;
+        for (const variant of variations) {
+          if (imageFiles[variant]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+              photoContainer.innerHTML = '';
+              const img = document.createElement('img');
+              img.src = e.target.result;
+              img.className = 'athlete-photo';
+              img.alt = athlete['Name'];
+              photoContainer.parentNode.replaceChild(img, photoContainer);
+              document.querySelector('.athlete-photo').id = 'photoContainer';
+            };
+            reader.readAsDataURL(imageFiles[variant]);
+            found = true;
+            break;
+          }
+        }
+
+        if (!found) {
+          // Reset to placeholder
+          const photoEl = document.querySelector('.athlete-photo');
+          if (photoEl.tagName === 'IMG') {
+            const div = document.createElement('div');
+            div.className = 'athlete-photo';
+            div.id = 'photoContainer';
+            div.innerHTML = `<div class="photo-placeholder">No image: ${filename}.jpg</div>`;
+            photoEl.parentNode.replaceChild(div, photoEl);
+          } else {
+            photoEl.innerHTML = `<div class="photo-placeholder">No image: ${filename}.jpg</div>`;
+          }
+        }
+      }
+
+      // Set static elements
+      document.getElementById('levelBlock').textContent = LEVEL_INFO;
+      document.getElementById('idBlock').textContent = ID_DATE;
+      document.getElementById('eventName').textContent = EVENT_NAME;
+      document.getElementById('backEventTitle').textContent = EVENT_NAME;
+      document.getElementById('backHashtag').textContent = EVENT_HASHTAG;
+    }
+
+    // Toggle between front and back
+    function toggleCard() {
+      showingFront = !showingFront;
+
+      document.getElementById('cardFront').classList.toggle('hidden', !showingFront);
+      document.getElementById('cardBack').classList.toggle('hidden', showingFront);
+    }
+
+    // Save card as PNG
+    async function saveAsPng() {
+      if (!currentAthlete) {
+        showStatus('Please select an athlete first', 'error');
+        return;
+      }
+
+      showStatus('Generating PNG...');
+
+      const card = document.getElementById('card');
+      const originalWidth = card.style.width;
+      const originalHeight = card.style.height;
+
+      // Temporarily resize to export dimensions
+      card.classList.add('export-size');
+
+      try {
+        const canvas = await html2canvas(card, {
+          scale: 1,
+          useCORS: true,
+          allowTaint: true,
+          backgroundColor: null,
+          width: 1080,
+          height: 1350
+        });
+
+        // Create download link
+        const link = document.createElement('a');
+        const side = showingFront ? 'front' : 'back';
+        const safeName = (currentAthlete['Name'] || 'athlete').replace(/\s+/g, '_');
+        link.download = `${safeName}_${side}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+
+        showStatus('PNG saved successfully!', 'success');
+
+      } catch (error) {
+        showStatus(`Error generating PNG: ${error.message}`, 'error');
+        console.error(error);
+      } finally {
+        // Restore original size
+        card.classList.remove('export-size');
+      }
+    }
+  </script>
+</body>
+</html>
