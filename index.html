@@ -106,7 +106,24 @@
     .card-container {
       display: flex;
       justify-content: center;
+      gap: 30px;
       margin-top: 20px;
+      flex-wrap: wrap;
+    }
+
+    .card-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .card-label {
+      font-size: 1.2rem;
+      font-weight: bold;
+      color: #fff;
+      text-transform: uppercase;
+      letter-spacing: 2px;
     }
 
     /* Card Styles - 1080x1350px scaled down for display */
@@ -510,14 +527,7 @@
 
     <div class="controls">
       <div class="control-group">
-        <label>Google Sheet URL (CSV)</label>
-        <input type="text" id="sheetUrl" placeholder="Paste Google Sheet CSV URL" style="width: 350px;">
-      </div>
-
-      <button onclick="loadSheet()" id="loadBtn">Load from URL</button>
-
-      <div class="control-group">
-        <label>Or Upload CSV File</label>
+        <label>Upload CSV File</label>
         <input type="file" id="csvFilePicker" accept=".csv,text/csv">
       </div>
 
@@ -533,54 +543,65 @@
         <input type="file" id="imagePicker" webkitdirectory multiple accept="image/*">
       </div>
 
-      <button onclick="toggleCard()" class="btn-toggle" id="toggleBtn" disabled>Flip Card</button>
-      <button onclick="saveAsPng()" class="btn-primary" id="saveBtn" disabled>Save as PNG</button>
+      <button onclick="saveCard('front')" class="btn-primary" id="saveFrontBtn" disabled>Save Front</button>
+      <button onclick="saveCard('back')" class="btn-primary" id="saveBackBtn" disabled>Save Back</button>
+      <button onclick="saveCard('both')" class="btn-primary" id="saveBothBtn" disabled>Save Both</button>
       <button onclick="clearSavedData()" id="clearBtn">Clear Saved Data</button>
     </div>
 
     <div id="status" class="status hidden"></div>
 
     <div class="card-container">
-      <div class="card" id="card">
-        <div class="card-inner" id="cardFront">
-          <div class="card-top">
-            <div class="athlete-photo" id="photoContainer">
-              <div class="photo-placeholder">Select athlete & load images</div>
-            </div>
-            <div class="card-top-right">
-              <div class="info-block level-block" id="levelBlock">AAA 9</div>
-              <div class="info-block id-block" id="idBlock">7/8/9-02-25</div>
-            </div>
-          </div>
-
-          <div class="card-content">
-            <div class="athlete-name" id="athleteName">Athlete Name</div>
-
-            <div class="info-row" id="locationRow">
-              <span class="icon">📍</span>
-              <span id="athleteLocation">City, Country</span>
+      <!-- Front Card -->
+      <div class="card-wrapper">
+        <div class="card-label">Front</div>
+        <div class="card" id="cardFront">
+          <div class="card-inner">
+            <div class="card-top">
+              <div class="athlete-photo" id="photoContainer">
+                <div class="photo-placeholder">Select athlete & load images</div>
+              </div>
+              <div class="card-top-right">
+                <div class="info-block level-block" id="levelBlock">AAA 9</div>
+                <div class="info-block id-block" id="idBlock">7/8/9-02-25</div>
+              </div>
             </div>
 
-            <div class="info-row" id="sportRow">
-              <span class="icon">🏆</span>
-              <span id="athleteSport">Main Sport</span>
+            <div class="card-content">
+              <div class="athlete-name" id="athleteName">Athlete Name</div>
+
+              <div class="info-row" id="locationRow">
+                <span class="icon">📍</span>
+                <span id="athleteLocation">City, Country</span>
+              </div>
+
+              <div class="info-row" id="sportRow">
+                <span class="icon">🏆</span>
+                <span id="athleteSport">Main Sport</span>
+              </div>
+
+              <div class="quote" id="athleteQuote">"Quote goes here"</div>
+
+              <div class="tags" id="athleteTags"></div>
+
+              <div class="custom-stats" id="customStats"></div>
+
+              <div class="event-name" id="eventName">TALVIOLYMPICKS 2026</div>
+              <div class="instagram-handle" id="instagramHandle"></div>
             </div>
-
-            <div class="quote" id="athleteQuote">"Quote goes here"</div>
-
-            <div class="tags" id="athleteTags"></div>
-
-            <div class="custom-stats" id="customStats"></div>
-
-            <div class="event-name" id="eventName">TALVIOLYMPICKS 2026</div>
-            <div class="instagram-handle" id="instagramHandle"></div>
           </div>
         </div>
+      </div>
 
-        <div class="card-inner card-back hidden" id="cardBack">
-          <div class="logo-placeholder">LOGO</div>
-          <div class="event-title" id="backEventTitle">TALVIOLYMPICKS 2026</div>
-          <div class="hashtag" id="backHashtag">#TalviOlympicks2026</div>
+      <!-- Back Card -->
+      <div class="card-wrapper">
+        <div class="card-label">Back</div>
+        <div class="card" id="cardBack">
+          <div class="card-inner card-back">
+            <div class="logo-placeholder">LOGO</div>
+            <div class="event-title" id="backEventTitle">TALVIOLYMPICKS 2026</div>
+            <div class="hashtag" id="backHashtag">#TalviOlympicks2026</div>
+          </div>
         </div>
       </div>
     </div>
@@ -590,7 +611,6 @@
     // Global state
     let athletes = [];
     let imageFiles = {};
-    let showingFront = true;
     let currentAthlete = null;
 
     // Configuration
@@ -691,43 +711,11 @@
       });
 
       select.disabled = false;
-      document.getElementById('toggleBtn').disabled = false;
-      document.getElementById('saveBtn').disabled = false;
+      document.getElementById('saveFrontBtn').disabled = false;
+      document.getElementById('saveBackBtn').disabled = false;
+      document.getElementById('saveBothBtn').disabled = false;
 
       return true;
-    }
-
-    // Load Google Sheet data
-    async function loadSheet() {
-      const url = document.getElementById('sheetUrl').value.trim();
-
-      if (!url) {
-        showStatus('Please enter a Google Sheet URL', 'error');
-        return;
-      }
-
-      showStatus('Loading data...');
-
-      try {
-        const response = await fetch(url);
-        if (!response.ok) throw new Error('Failed to fetch sheet');
-
-        const text = await response.text();
-
-        if (loadAthletesFromCSV(text, 'sheet')) {
-          // Save to localStorage
-          localStorage.setItem('athleteCSV', text);
-          showStatus(`Loaded ${athletes.length} athlete(s)`, 'success');
-        }
-
-      } catch (error) {
-        if (error.message.includes('fetch') || error.name === 'TypeError') {
-          showStatus('CORS error: Download the CSV and use "Upload CSV File" instead, or run a local server', 'error');
-        } else {
-          showStatus(`Error loading data: ${error.message}`, 'error');
-        }
-        console.error(error);
-      }
     }
 
     // Load saved CSV from localStorage on page load
@@ -750,8 +738,9 @@
       const select = document.getElementById('athleteSelect');
       select.innerHTML = '<option value="">-- Load data first --</option>';
       select.disabled = true;
-      document.getElementById('toggleBtn').disabled = true;
-      document.getElementById('saveBtn').disabled = true;
+      document.getElementById('saveFrontBtn').disabled = true;
+      document.getElementById('saveBackBtn').disabled = true;
+      document.getElementById('saveBothBtn').disabled = true;
 
       // Reset card to default state
       document.getElementById('athleteName').textContent = 'Athlete Name';
@@ -973,26 +962,31 @@
       document.getElementById('backHashtag').textContent = EVENT_HASHTAG;
     }
 
-    // Toggle between front and back
-    function toggleCard() {
-      showingFront = !showingFront;
-
-      document.getElementById('cardFront').classList.toggle('hidden', !showingFront);
-      document.getElementById('cardBack').classList.toggle('hidden', showingFront);
-    }
-
     // Save card as PNG
-    async function saveAsPng() {
+    async function saveCard(side) {
       if (!currentAthlete) {
         showStatus('Please select an athlete first', 'error');
         return;
       }
 
-      showStatus('Generating PNG...');
+      const safeName = (currentAthlete['Name'] || 'athlete').replace(/\s+/g, '_');
 
-      const card = document.getElementById('card');
-      const originalWidth = card.style.width;
-      const originalHeight = card.style.height;
+      if (side === 'both') {
+        showStatus('Generating both cards...');
+        await saveCardSide('cardFront', safeName, 'front');
+        await saveCardSide('cardBack', safeName, 'back');
+        showStatus('Both cards saved successfully!', 'success');
+      } else {
+        const cardId = side === 'front' ? 'cardFront' : 'cardBack';
+        showStatus(`Generating ${side}...`);
+        await saveCardSide(cardId, safeName, side);
+        showStatus(`${side.charAt(0).toUpperCase() + side.slice(1)} saved successfully!`, 'success');
+      }
+    }
+
+    // Helper function to save a single card side
+    async function saveCardSide(cardId, safeName, side) {
+      const card = document.getElementById(cardId);
 
       // Temporarily resize to export dimensions
       card.classList.add('export-size');
@@ -1009,17 +1003,14 @@
 
         // Create download link
         const link = document.createElement('a');
-        const side = showingFront ? 'front' : 'back';
-        const safeName = (currentAthlete['Name'] || 'athlete').replace(/\s+/g, '_');
         link.download = `${safeName}_${side}.png`;
         link.href = canvas.toDataURL('image/png');
         link.click();
 
-        showStatus('PNG saved successfully!', 'success');
-
       } catch (error) {
         showStatus(`Error generating PNG: ${error.message}`, 'error');
         console.error(error);
+        throw error;
       } finally {
         // Restore original size
         card.classList.remove('export-size');
