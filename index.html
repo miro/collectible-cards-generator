@@ -264,18 +264,6 @@
       margin-bottom: 12px;
     }
 
-    .athlete-nickname {
-      font-size: 1rem;
-      color: #feca57;
-      margin-bottom: 10px;
-      font-style: italic;
-    }
-
-    .card.export-size .athlete-nickname {
-      font-size: 2.5rem;
-      margin-bottom: 25px;
-    }
-
     .info-row {
       display: flex;
       align-items: center;
@@ -526,7 +514,12 @@
         <input type="text" id="sheetUrl" placeholder="Paste Google Sheet CSV URL" style="width: 350px;">
       </div>
 
-      <button onclick="loadSheet()" id="loadBtn">Load Data</button>
+      <button onclick="loadSheet()" id="loadBtn">Load from URL</button>
+
+      <div class="control-group">
+        <label>Or Upload CSV File</label>
+        <input type="file" id="csvFilePicker" accept=".csv,text/csv">
+      </div>
 
       <div class="control-group">
         <label>Select Athlete</label>
@@ -542,6 +535,7 @@
 
       <button onclick="toggleCard()" class="btn-toggle" id="toggleBtn" disabled>Flip Card</button>
       <button onclick="saveAsPng()" class="btn-primary" id="saveBtn" disabled>Save as PNG</button>
+      <button onclick="clearSavedData()" id="clearBtn">Clear Saved Data</button>
     </div>
 
     <div id="status" class="status hidden"></div>
@@ -561,7 +555,6 @@
 
           <div class="card-content">
             <div class="athlete-name" id="athleteName">Athlete Name</div>
-            <div class="athlete-nickname" id="athleteNickname"></div>
 
             <div class="info-row" id="locationRow">
               <span class="icon">📍</span>
@@ -606,12 +599,16 @@
     const LEVEL_INFO = "AAA 9";
     const ID_DATE = "7/8/9-02-25";
 
-    // Tag definitions
+    // Expected CSV columns (in order):
+    // Name, City & Country, Main Sport, Quote, Instagram, 013, SNUS, ÖL, INT, Field1_Label, Field1_Value, Field2_Label, Field2_Value, Field3_Label, Field3_Value
+
+    // Tag definitions (keys are column names, supports variations)
     const TAG_DEFINITIONS = {
       '013': { emoji: '🏴', label: '013' },
-      'INT': { emoji: '🇸🇪', label: 'INT' },
+      '13': { emoji: '🏴', label: '013' },  // Google Sheets may strip leading zero
       'SNUS': { emoji: '🧂', label: 'SNUS' },
-      'ÖL': { emoji: '🍺', label: 'ÖL' }
+      'ÖL': { emoji: '🍺', label: 'ÖL' },
+      'INT': { emoji: '🇸🇪', label: 'INT' }
     };
 
     // Show status message
@@ -673,6 +670,33 @@
       return result;
     }
 
+    // Load athletes from CSV text and populate UI
+    function loadAthletesFromCSV(text, source = 'data') {
+      athletes = parseCSV(text);
+
+      if (athletes.length === 0) {
+        showStatus('No data found in ' + source, 'error');
+        return false;
+      }
+
+      // Populate dropdown
+      const select = document.getElementById('athleteSelect');
+      select.innerHTML = '<option value="">-- Select Athlete --</option>';
+
+      athletes.forEach((athlete, index) => {
+        const option = document.createElement('option');
+        option.value = index;
+        option.textContent = athlete['Name'] || `Athlete ${index + 1}`;
+        select.appendChild(option);
+      });
+
+      select.disabled = false;
+      document.getElementById('toggleBtn').disabled = false;
+      document.getElementById('saveBtn').disabled = false;
+
+      return true;
+    }
+
     // Load Google Sheet data
     async function loadSheet() {
       const url = document.getElementById('sheetUrl').value.trim();
@@ -689,35 +713,65 @@
         if (!response.ok) throw new Error('Failed to fetch sheet');
 
         const text = await response.text();
-        athletes = parseCSV(text);
 
-        if (athletes.length === 0) {
-          showStatus('No data found in sheet', 'error');
-          return;
+        if (loadAthletesFromCSV(text, 'sheet')) {
+          // Save to localStorage
+          localStorage.setItem('athleteCSV', text);
+          showStatus(`Loaded ${athletes.length} athlete(s)`, 'success');
         }
 
-        // Populate dropdown
-        const select = document.getElementById('athleteSelect');
-        select.innerHTML = '<option value="">-- Select Athlete --</option>';
-
-        athletes.forEach((athlete, index) => {
-          const option = document.createElement('option');
-          option.value = index;
-          option.textContent = athlete['Name'] || `Athlete ${index + 1}`;
-          select.appendChild(option);
-        });
-
-        select.disabled = false;
-        document.getElementById('toggleBtn').disabled = false;
-        document.getElementById('saveBtn').disabled = false;
-
-        showStatus(`Loaded ${athletes.length} athlete(s)`, 'success');
-
       } catch (error) {
-        showStatus(`Error loading data: ${error.message}`, 'error');
+        if (error.message.includes('fetch') || error.name === 'TypeError') {
+          showStatus('CORS error: Download the CSV and use "Upload CSV File" instead, or run a local server', 'error');
+        } else {
+          showStatus(`Error loading data: ${error.message}`, 'error');
+        }
         console.error(error);
       }
     }
+
+    // Load saved CSV from localStorage on page load
+    function loadSavedCSV() {
+      const savedCSV = localStorage.getItem('athleteCSV');
+      if (savedCSV) {
+        if (loadAthletesFromCSV(savedCSV, 'saved data')) {
+          showStatus(`Restored ${athletes.length} athlete(s) from saved data`, 'success');
+        }
+      }
+    }
+
+    // Clear saved CSV data from localStorage
+    function clearSavedData() {
+      localStorage.removeItem('athleteCSV');
+      athletes = [];
+      currentAthlete = null;
+
+      // Reset UI
+      const select = document.getElementById('athleteSelect');
+      select.innerHTML = '<option value="">-- Load data first --</option>';
+      select.disabled = true;
+      document.getElementById('toggleBtn').disabled = true;
+      document.getElementById('saveBtn').disabled = true;
+
+      // Reset card to default state
+      document.getElementById('athleteName').textContent = 'Athlete Name';
+      document.getElementById('athleteLocation').textContent = 'City, Country';
+      document.getElementById('athleteSport').textContent = 'Main Sport';
+      document.getElementById('athleteQuote').textContent = '"Quote goes here"';
+      document.getElementById('athleteTags').innerHTML = '';
+      document.getElementById('customStats').innerHTML = '';
+      document.getElementById('instagramHandle').textContent = '';
+
+      const photoContainer = document.getElementById('photoContainer');
+      if (photoContainer) {
+        photoContainer.innerHTML = '<div class="photo-placeholder">Select athlete & load images</div>';
+      }
+
+      showStatus('Saved data cleared', 'success');
+    }
+
+    // Initialize on page load
+    document.addEventListener('DOMContentLoaded', loadSavedCSV);
 
     // Handle athlete selection
     document.getElementById('athleteSelect').addEventListener('change', function() {
@@ -726,6 +780,27 @@
 
       currentAthlete = athletes[index];
       renderCard(currentAthlete);
+    });
+
+    // Handle CSV file upload
+    document.getElementById('csvFilePicker').addEventListener('change', async function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      showStatus('Loading CSV file...');
+
+      try {
+        const text = await file.text();
+
+        if (loadAthletesFromCSV(text, 'CSV file')) {
+          // Save to localStorage
+          localStorage.setItem('athleteCSV', text);
+          showStatus(`Loaded ${athletes.length} athlete(s) from file`, 'success');
+        }
+      } catch (error) {
+        showStatus(`Error reading CSV file: ${error.message}`, 'error');
+        console.error(error);
+      }
     });
 
     // Handle image folder selection
@@ -763,15 +838,6 @@
       // Name
       const nameEl = document.getElementById('athleteName');
       nameEl.textContent = athlete['Name'] || 'Unknown';
-
-      // Nickname
-      const nicknameEl = document.getElementById('athleteNickname');
-      if (athlete['Nickname'] && athlete['Nickname'].trim()) {
-        nicknameEl.textContent = `"${athlete['Nickname']}"`;
-        nicknameEl.classList.remove('hidden');
-      } else {
-        nicknameEl.classList.add('hidden');
-      }
 
       // Location
       const locationRow = document.getElementById('locationRow');
